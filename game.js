@@ -3,6 +3,16 @@ const ctx = canvas.getContext('2d');
 
 const LOGICAL_WIDTH = 1280;
 const LOGICAL_HEIGHT = 720;
+const HUD_HEIGHT = 64;
+
+const embers = Array.from({ length: 28 }, () => ({
+    x: Math.random() * LOGICAL_WIDTH,
+    y: LOGICAL_HEIGHT - 40 - Math.random() * 260,
+    r: 1.5 + Math.random() * 2.5,
+    speedY: 0.4 + Math.random() * 0.9,
+    drift: (Math.random() - 0.5) * 0.4,
+    alpha: 0.4 + Math.random() * 0.6
+}));
 
 function resizeCanvas() {
     const container = document.getElementById('game-container');
@@ -29,55 +39,264 @@ function resizeCanvas() {
     canvas.width = LOGICAL_WIDTH * dpr;
     canvas.height = LOGICAL_HEIGHT * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-    render();
 }
 
-function render() {
-    ctx.clearRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+function drawMetalWalls() {
+    // Base dark metal gradient
+    const wallGrad = ctx.createLinearGradient(0, HUD_HEIGHT, 0, LOGICAL_HEIGHT);
+    wallGrad.addColorStop(0, '#12151c');
+    wallGrad.addColorStop(0.65, '#1a1e28');
+    wallGrad.addColorStop(1, '#2b1612');
+    ctx.fillStyle = wallGrad;
+    ctx.fillRect(0, HUD_HEIGHT, LOGICAL_WIDTH, LOGICAL_HEIGHT - HUD_HEIGHT);
 
-    // Background
-    ctx.fillStyle = '#161a23';
-    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    // Vertical steel panel seams and rivets
+    const panelWidth = 160;
+    ctx.strokeStyle = '#0d1016';
+    ctx.lineWidth = 2;
+    for (let x = panelWidth; x < LOGICAL_WIDTH; x += panelWidth) {
+        ctx.beginPath();
+        ctx.moveTo(x, HUD_HEIGHT);
+        ctx.lineTo(x, LOGICAL_HEIGHT - 90);
+        ctx.stroke();
 
-    // Top HUD bar
-    ctx.fillStyle = '#1f2533';
-    ctx.fillRect(0, 0, LOGICAL_WIDTH, 64);
+        ctx.fillStyle = '#2d3444';
+        for (let y = HUD_HEIGHT + 30; y < LOGICAL_HEIGHT - 100; y += 80) {
+            ctx.beginPath();
+            ctx.arc(x - 10, y, 2.5, 0, Math.PI * 2);
+            ctx.arc(x + 10, y, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+}
+
+function drawPipes() {
+    // Overhead horizontal main pipe
+    ctx.fillStyle = '#262c3a';
+    ctx.fillRect(0, HUD_HEIGHT + 24, LOGICAL_WIDTH, 22);
+    ctx.fillStyle = '#363f52';
+    ctx.fillRect(0, HUD_HEIGHT + 27, LOGICAL_WIDTH, 5);
+
+    // Pipe flanges
+    ctx.fillStyle = '#1b202b';
+    for (let x = 120; x < LOGICAL_WIDTH; x += 240) {
+        ctx.fillRect(x - 5, HUD_HEIGHT + 20, 10, 30);
+    }
+
+    // Vertical side pipes
+    const verticalPipes = [95, 1165];
+    for (const px of verticalPipes) {
+        ctx.fillStyle = '#232836';
+        ctx.fillRect(px, HUD_HEIGHT + 46, 26, LOGICAL_HEIGHT - HUD_HEIGHT - 130);
+        ctx.fillStyle = '#323a4d';
+        ctx.fillRect(px + 4, HUD_HEIGHT + 46, 6, LOGICAL_HEIGHT - HUD_HEIGHT - 130);
+
+        // Pipe joints
+        ctx.fillStyle = '#181c26';
+        for (let y = HUD_HEIGHT + 120; y < LOGICAL_HEIGHT - 120; y += 130) {
+            ctx.fillRect(px - 4, y, 34, 10);
+        }
+    }
+}
+
+function drawMachinery(time) {
+    // Central smelting crucible / furnace
+    const cx = LOGICAL_WIDTH / 2;
+    const cy = 260;
+
+    // Support chains
+    ctx.strokeStyle = '#3c4559';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(cx - 85, HUD_HEIGHT + 46);
+    ctx.lineTo(cx - 85, cy - 40);
+    ctx.moveTo(cx + 85, HUD_HEIGHT + 46);
+    ctx.lineTo(cx + 85, cy - 40);
+    ctx.stroke();
+
+    // Crucible body
+    ctx.fillStyle = '#242936';
+    ctx.beginPath();
+    ctx.moveTo(cx - 105, cy - 40);
+    ctx.lineTo(cx + 105, cy - 40);
+    ctx.lineTo(cx + 75, cy + 95);
+    ctx.lineTo(cx - 75, cy + 95);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#3c4559';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Molten glow inside crucible top
+    const glow = 0.75 + Math.sin(time * 0.004) * 0.15;
+    const crucibleGlow = ctx.createRadialGradient(cx, cy - 40, 10, cx, cy - 40, 110);
+    crucibleGlow.addColorStop(0, `rgba(255, 200, 70, ${glow})`);
+    crucibleGlow.addColorStop(0.5, `rgba(255, 95, 20, ${glow * 0.6})`);
+    crucibleGlow.addColorStop(1, 'rgba(255, 60, 0, 0)');
+    ctx.fillStyle = crucibleGlow;
+    ctx.fillRect(cx - 120, cy - 120, 240, 100);
+
+    // Pouring molten stream
+    const streamGrad = ctx.createLinearGradient(cx, cy + 95, cx, LOGICAL_HEIGHT - 60);
+    streamGrad.addColorStop(0, '#ffd166');
+    streamGrad.addColorStop(0.5, '#ff6b1a');
+    streamGrad.addColorStop(1, '#e63900');
+    ctx.fillStyle = streamGrad;
+    ctx.fillRect(cx - 8, cy + 95, 16, LOGICAL_HEIGHT - (cy + 95) - 60);
+
+    // Background gear silhouette (left)
+    drawGear(260, 250, 56, 10, time * 0.0004);
+    drawGear(345, 315, 36, 8, -time * 0.0006);
+}
+
+function drawGear(x, y, radius, teeth, angle) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.fillStyle = '#1e232e';
+    ctx.strokeStyle = '#2c3344';
+    ctx.lineWidth = 2;
+
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    for (let i = 0; i < teeth; i++) {
+        const a = (i / teeth) * Math.PI * 2;
+        ctx.save();
+        ctx.rotate(a);
+        ctx.fillRect(-6, -radius - 10, 12, 12);
+        ctx.restore();
+    }
+
+    ctx.fillStyle = '#12151c';
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+}
+
+function drawPlatforms() {
+    const platforms = [
+        { x: 140, y: 470, w: 300, h: 18 },
+        { x: 840, y: 470, w: 300, h: 18 },
+        { x: 240, y: 340, w: 220, h: 16 },
+        { x: 820, y: 340, w: 220, h: 16 }
+    ];
+
+    for (const p of platforms) {
+        // Support struts
+        ctx.strokeStyle = '#252b38';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(p.x + 20, p.y + p.h);
+        ctx.lineTo(p.x + 20, LOGICAL_HEIGHT - 60);
+        ctx.moveTo(p.x + p.w - 20, p.y + p.h);
+        ctx.lineTo(p.x + p.w - 20, LOGICAL_HEIGHT - 60);
+        ctx.stroke();
+
+        // Platform deck
+        ctx.fillStyle = '#2c3342';
+        ctx.fillRect(p.x, p.y, p.w, p.h);
+
+        // Hazard stripe accent
+        ctx.fillStyle = '#d97706';
+        ctx.fillRect(p.x, p.y, p.w, 4);
+
+        // Railing
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y - 18);
+        ctx.lineTo(p.x + p.w, p.y - 18);
+        for (let rx = p.x; rx <= p.x + p.w; rx += 40) {
+            ctx.moveTo(rx, p.y);
+            ctx.lineTo(rx, p.y - 18);
+        }
+        ctx.stroke();
+    }
+}
+
+function drawMoltenLava(time) {
+    const lavaTop = LOGICAL_HEIGHT - 68;
+
+    // Ambient upward glow
+    const ambient = ctx.createLinearGradient(0, lavaTop - 140, 0, LOGICAL_HEIGHT);
+    ambient.addColorStop(0, 'rgba(255, 80, 10, 0)');
+    ambient.addColorStop(0.7, 'rgba(255, 90, 15, 0.25)');
+    ambient.addColorStop(1, 'rgba(255, 130, 20, 0.55)');
+    ctx.fillStyle = ambient;
+    ctx.fillRect(0, lavaTop - 140, LOGICAL_WIDTH, 140 + 68);
+
+    // Lava surface
+    const lavaGrad = ctx.createLinearGradient(0, lavaTop, 0, LOGICAL_HEIGHT);
+    lavaGrad.addColorStop(0, '#ffae2b');
+    lavaGrad.addColorStop(0.35, '#ff5500');
+    lavaGrad.addColorStop(1, '#991b00');
+    ctx.fillStyle = lavaGrad;
+    ctx.beginPath();
+    ctx.moveTo(0, LOGICAL_HEIGHT);
+    for (let x = 0; x <= LOGICAL_WIDTH; x += 32) {
+        const wave = Math.sin(x * 0.02 + time * 0.003) * 4;
+        ctx.lineTo(x, lavaTop + wave);
+    }
+    ctx.lineTo(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    ctx.closePath();
+    ctx.fill();
+
+    // Rising embers
+    for (const e of embers) {
+        e.y -= e.speedY;
+        e.x += e.drift;
+        if (e.y < HUD_HEIGHT + 20) {
+            e.y = lavaTop;
+            e.x = Math.random() * LOGICAL_WIDTH;
+        }
+        ctx.fillStyle = `rgba(255, 190, 80, ${e.alpha})`;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
+        ctx.fill();
+    }
+}
+
+function drawHUD() {
+    ctx.fillStyle = '#141821';
+    ctx.fillRect(0, 0, LOGICAL_WIDTH, HUD_HEIGHT);
     ctx.strokeStyle = '#2c3446';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(0, 64);
-    ctx.lineTo(LOGICAL_WIDTH, 64);
+    ctx.moveTo(0, HUD_HEIGHT);
+    ctx.lineTo(LOGICAL_WIDTH, HUD_HEIGHT);
     ctx.stroke();
 
-    // HUD labels
     ctx.fillStyle = '#e2e8f0';
     ctx.font = 'bold 20px system-ui, sans-serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText('CRUCIBLE SEXTANT', 24, 32);
+    ctx.fillText('CRUCIBLE SEXTANT', 24, HUD_HEIGHT / 2);
 
     ctx.textAlign = 'right';
     ctx.font = '18px system-ui, sans-serif';
     ctx.fillStyle = '#94a3b8';
-    ctx.fillText('SCORE: 0   |   WAVE: 1', LOGICAL_WIDTH - 24, 32);
+    ctx.fillText('SCORE: 0   |   WAVE: 1', LOGICAL_WIDTH - 24, HUD_HEIGHT / 2);
+}
 
-    // Playfield border
-    const margin = 24;
-    const playTop = 64 + margin;
-    const playWidth = LOGICAL_WIDTH - margin * 2;
-    const playHeight = LOGICAL_HEIGHT - playTop - margin;
+function render(time = 0) {
+    ctx.clearRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
-    ctx.strokeStyle = '#2c3446';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(margin, playTop, playWidth, playHeight);
+    drawMetalWalls();
+    drawPipes();
+    drawMachinery(time);
+    drawPlatforms();
+    drawMoltenLava(time);
+    drawHUD();
 
-    // Center marker
-    ctx.fillStyle = '#64748b';
-    ctx.font = '18px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('2D Playfield (1280 × 720)', LOGICAL_WIDTH / 2, playTop + playHeight / 2);
+    requestAnimationFrame(render);
 }
 
 window.addEventListener('resize', resizeCanvas);
-window.addEventListener('DOMContentLoaded', resizeCanvas);
+window.addEventListener('DOMContentLoaded', () => {
+    resizeCanvas();
+    requestAnimationFrame(render);
+});

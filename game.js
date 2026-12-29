@@ -19,7 +19,8 @@ let score = 0;
 let level = 1;
 
 const keys = {};
-const mouse = { x: LOGICAL_WIDTH / 2, y: LOGICAL_HEIGHT / 2 };
+const mouse = { x: LOGICAL_WIDTH / 2, y: LOGICAL_HEIGHT / 2, down: false };
+let sextantAngle = Math.PI * 0.5;
 
 const player = {
     x: 220,
@@ -493,6 +494,28 @@ function drawPlayer() {
     ctx.restore();
 }
 
+function updateSextant() {
+    if (currentState !== GameState.PLAYING) return;
+
+    const rotateLeft = keys['ArrowLeft'] || keys['KeyA'];
+    const rotateRight = keys['ArrowRight'] || keys['KeyD'];
+
+    if (rotateLeft) sextantAngle -= 0.03;
+    if (rotateRight) sextantAngle += 0.03;
+
+    if (mouse.down) {
+        const cx = LOGICAL_WIDTH / 2;
+        const cy = 280;
+        sextantAngle = Math.atan2(mouse.y - cy, mouse.x - cx);
+    }
+
+    // Clamp to the graduated sextant arc range
+    const minAngle = Math.PI * 0.18;
+    const maxAngle = Math.PI * 0.82;
+    if (sextantAngle < minAngle) sextantAngle = minAngle;
+    if (sextantAngle > maxAngle) sextantAngle = maxAngle;
+}
+
 function drawSextantMechanism(time) {
     const cx = LOGICAL_WIDTH / 2;
     const cy = 280;
@@ -533,15 +556,21 @@ function drawSextantMechanism(time) {
     ctx.stroke();
     ctx.restore();
 
-    // Rotating index arm
-    const armAngle = Math.sin(time * 0.001) * 0.55 + Math.PI * 0.5;
+    // Rotating index arm (controlled by keyboard/mouse)
     ctx.save();
-    ctx.rotate(armAngle);
+    ctx.rotate(sextantAngle);
     ctx.fillStyle = '#cbd5e1';
     ctx.fillRect(-4, 0, 8, radius + 12);
     // Sighting prism at tip
     ctx.fillStyle = '#38bdf8';
     ctx.fillRect(-8, radius - 6, 16, 10);
+    // Sighting beam
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, radius + 40);
+    ctx.stroke();
     ctx.restore();
 
     // Horizon mirrors (left & right angled reflective plates)
@@ -586,6 +615,7 @@ function render(time = 0) {
     ctx.clearRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
     updatePlayer(16);
+    updateSextant();
     drawMetalWalls();
     drawPipes();
     drawMachinery(time);
@@ -609,6 +639,12 @@ canvas.addEventListener('mousemove', (e) => {
     const rect = canvas.getBoundingClientRect();
     mouse.x = ((e.clientX - rect.left) / rect.width) * LOGICAL_WIDTH;
     mouse.y = ((e.clientY - rect.top) / rect.height) * LOGICAL_HEIGHT;
+});
+canvas.addEventListener('mousedown', () => {
+    mouse.down = true;
+});
+window.addEventListener('mouseup', () => {
+    mouse.down = false;
 });
 window.addEventListener('DOMContentLoaded', () => {
     resizeCanvas();

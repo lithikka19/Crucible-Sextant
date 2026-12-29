@@ -32,6 +32,7 @@ let slagCrusts = [];
 let sextantNodes = [];
 let waterLevelY = LOGICAL_HEIGHT;
 let waterTimer = 0;
+let activeNodeIndex = 0;
 
 const controlLevers = [
     { x: 180, y: 580, label: 'LOWER LEVER A', submerged: false },
@@ -42,6 +43,7 @@ function configureLevel(lvl) {
     laneProgress = 0;
     waterLevelY = LOGICAL_HEIGHT;
     waterTimer = 0;
+    activeNodeIndex = 0;
     for (const l of controlLevers) l.submerged = false;
     if (lvl === 1) {
         // Guided stage: 1 sextant node, fewer/slower shoals, basic static obstacles
@@ -761,6 +763,16 @@ function updateShoalsAndAlignment() {
         const progressRate = level === 1 ? 0.55 : 0.35;
         laneProgress = Math.min(100, laneProgress + progressRate);
         score += 1;
+
+        if (level >= 2 && sextantNodes.length > 1) {
+            if (activeNodeIndex === 0 && laneProgress >= 50) {
+                sextantNodes[0].aligned = true;
+                activeNodeIndex = 1;
+            } else if (activeNodeIndex === 1 && laneProgress >= 100) {
+                sextantNodes[1].aligned = true;
+            }
+        }
+
         if (laneProgress >= 100) {
             laneProgress = 0;
             if (level >= MAX_LEVEL) {
@@ -835,13 +847,28 @@ function drawSeaLaneAndShoals() {
 }
 
 function drawSextantMechanism(time) {
-    for (const node of sextantNodes) {
+    for (let idx = 0; idx < sextantNodes.length; idx++) {
+        const node = sextantNodes[idx];
         const cx = node.x;
         const cy = node.y;
         const radius = node.radius;
 
         ctx.save();
         ctx.translate(cx, cy);
+
+        // Node sequence badge for multi-node levels
+        if (sextantNodes.length > 1) {
+            const isActive = idx === activeNodeIndex;
+            const isDone = node.aligned;
+            ctx.fillStyle = isDone ? '#4ade80' : isActive ? '#fbbf24' : '#64748b';
+            ctx.font = 'bold 12px system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(
+                isDone ? `NODE ${idx + 1}: LOCKED` : isActive ? `NODE ${idx + 1}: ACTIVE` : `NODE ${idx + 1}: WAITING`,
+                0,
+                -radius - 14
+            );
+        }
 
     // Outer graduated sextant frame arc
     ctx.strokeStyle = '#94a3b8';

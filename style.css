@@ -99,16 +99,17 @@ body {
 }
 
 .controls-info {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 20px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 12px 24px;
+    max-width: 680px;
+    text-align: left;
     font-size: 0.92rem;
     color: #94a3b8;
     background: rgba(20, 24, 33, 0.85);
     border: 1px solid #2c3446;
     border-radius: 6px;
-    padding: 10px 20px;
+    padding: 14px 22px;
 }
 
 #title-overlay,

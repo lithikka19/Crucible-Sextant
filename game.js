@@ -35,6 +35,91 @@ let waterTimer = 0;
 let activeNodeIndex = 0;
 let levelTimer = 60;
 let elapsedTime = 0;
+let shakeFrames = 0;
+let lastMirrorSoundTime = 0;
+
+const AudioEngine = {
+    ctx: null,
+    ambienceStarted: false,
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    },
+    startFoundryAmbience() {
+        this.init();
+        if (!this.ctx || this.ambienceStarted) return;
+        this.ambienceStarted = true;
+
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.value = 52;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 140;
+
+        gain.gain.value = 0.04;
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+    },
+    playMirrorTick() {
+        const now = performance.now();
+        if (now - lastMirrorSoundTime < 75) return;
+        lastMirrorSoundTime = now;
+        if (!this.ctx) return;
+
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(520, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(340, this.ctx.currentTime + 0.05);
+        gain.gain.setValueAtTime(0.06, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.05);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.055);
+    },
+    playCollision() {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(140, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(45, this.ctx.currentTime + 0.18);
+        gain.gain.setValueAtTime(0.14, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.18);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.19);
+    },
+    playLevelComplete() {
+        if (!this.ctx) return;
+        const notes = [440, 554.37, 659.25, 880];
+        notes.forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            const start = this.ctx.currentTime + idx * 0.09;
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, start);
+            gain.gain.setValueAtTime(0.1, start);
+            gain.gain.exponentialRampToValueAtTime(0.001, start + 0.25);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(start);
+            osc.stop(start + 0.26);
+        });
+    }
+};
 
 const controlLevers = [
     { x: 180, y: 580, label: 'LOWER LEVER A', submerged: false },
@@ -486,6 +571,7 @@ function setGameState(nextState, reason = '') {
         player.invulnTimer = 0;
         titleOverlay.classList.remove('hidden');
     } else if (nextState === GameState.LEVEL_COMPLETED) {
+        AudioEngine.playLevelComplete();
         stateTitle.textContent = `LEVEL ${level} COMPLETED`;
         stateMessage.textContent = `Great work! Prepare for Level ${level + 1}.`;
         stateBtn.textContent = 'NEXT LEVEL';
@@ -498,6 +584,7 @@ function setGameState(nextState, reason = '') {
         stateBtn.textContent = 'TRY AGAIN';
         stateOverlay.classList.remove('hidden');
     } else if (nextState === GameState.VICTORY) {
+        AudioEngine.playLevelComplete();
         stateTitle.textContent = 'VICTORY!';
         stateTitle.classList.add('victory');
         stateMessage.textContent = `You conquered the Crucible Sextant! Final Score: ${score}.`;
@@ -577,6 +664,8 @@ function updatePlayer(dt) {
             player.health -= 1;
             player.invulnTimer = 60;
             player.vy = -7;
+            shakeFrames = 14;
+            AudioEngine.playCollision();
             if (player.health <= 0) {
                 setGameState(GameState.GAME_OVER, 'Health reached zero.');
             }
@@ -721,8 +810,14 @@ function updateSextant() {
     if (sextantAngle > maxAngle) sextantAngle = maxAngle;
 
     // Rotate horizon mirrors with Q / E
-    if (keys['KeyQ']) mirrorAngle -= 0.025;
-    if (keys['KeyE']) mirrorAngle += 0.025;
+    if (keys['KeyQ']) {
+        mirrorAngle -= 0.025;
+        AudioEngine.playMirrorTick();
+    }
+    if (keys['KeyE']) {
+        mirrorAngle += 0.025;
+        AudioEngine.playMirrorTick();
+    }
     mirrorAngle = Math.max(-0.75, Math.min(0.75, mirrorAngle));
 }
 
@@ -951,9 +1046,19 @@ function drawSextantMechanism(time) {
         ctx.save();
         ctx.translate(m.x, m.y);
         ctx.rotate(m.angle);
+
+        // Glowing mirror aura
+        const mirrorGlow = ctx.createRadialGradient(0, 0, 2, 0, 0, 26);
+        mirrorGlow.addColorStop(0, isMirrorAligned ? 'rgba(74, 222, 128, 0.55)' : 'rgba(56, 189, 248, 0.35)');
+        mirrorGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = mirrorGlow;
+        ctx.beginPath();
+        ctx.arc(0, 0, 26, 0, Math.PI * 2);
+        ctx.fill();
+
         ctx.fillStyle = '#1e293b';
         ctx.fillRect(-18, -5, 36, 10);
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.85)';
+        ctx.fillStyle = isMirrorAligned ? '#4ade80' : 'rgba(56, 189, 248, 0.85)';
         ctx.fillRect(-15, -3, 30, 4);
         ctx.restore();
     }
@@ -1038,6 +1143,12 @@ function drawControlLeversAndWater() {
 function render(time = 0) {
     ctx.clearRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
+    ctx.save();
+    if (shakeFrames > 0) {
+        shakeFrames -= 1;
+        ctx.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
+    }
+
     updatePlayer(16);
     updateSextant();
     updateShoalsAndAlignment();
@@ -1052,6 +1163,7 @@ function render(time = 0) {
     drawSeaLaneAndShoals();
     drawPlayer();
     drawHUD();
+    ctx.restore();
 
     requestAnimationFrame(render);
 }
@@ -1089,6 +1201,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
     if (startBtn) {
         startBtn.addEventListener('click', () => {
+            AudioEngine.startFoundryAmbience();
             setGameState(GameState.PLAYING);
         });
     }

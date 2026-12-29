@@ -18,6 +18,26 @@ let currentState = GameState.START_SCREEN;
 let score = 0;
 let level = 1;
 
+const keys = {};
+const mouse = { x: LOGICAL_WIDTH / 2, y: LOGICAL_HEIGHT / 2 };
+
+const player = {
+    x: 220,
+    y: 430,
+    w: 32,
+    h: 44,
+    vx: 0,
+    vy: 0,
+    speed: 4.5,
+    jumpForce: -11,
+    onGround: false,
+    facing: 1,
+    walkTime: 0,
+    aimAngle: 0
+};
+
+const playerTrails = [];
+
 const embers = Array.from({ length: 28 }, () => ({
     x: Math.random() * LOGICAL_WIDTH,
     y: LOGICAL_HEIGHT - 40 - Math.random() * 260,
@@ -332,20 +352,174 @@ function setGameState(nextState) {
     }
 }
 
+function updatePlayer(dt) {
+    if (currentState !== GameState.PLAYING) return;
+
+    const moveLeft = keys['ArrowLeft'] || keys['KeyA'];
+    const moveRight = keys['ArrowRight'] || keys['KeyD'];
+    const jump = keys['ArrowUp'] || keys['KeyW'] || keys['Space'];
+
+    if (moveLeft) {
+        player.vx = -player.speed;
+        player.facing = -1;
+    } else if (moveRight) {
+        player.vx = player.speed;
+        player.facing = 1;
+    } else {
+        player.vx *= 0.8;
+    }
+
+    if (jump && player.onGround) {
+        player.vy = player.jumpForce;
+        player.onGround = false;
+    }
+
+    player.vy += 0.55; // gravity
+    player.x += player.vx;
+    player.y += player.vy;
+
+    // Keep within playfield bounds
+    if (player.x < 24) player.x = 24;
+    if (player.x + player.w > LOGICAL_WIDTH - 24) player.x = LOGICAL_WIDTH - 24 - player.w;
+
+    // Platform collisions (matches drawPlatforms)
+    const platforms = [
+        { x: 140, y: 470, w: 300 },
+        { x: 840, y: 470, w: 300 },
+        { x: 240, y: 340, w: 220 },
+        { x: 820, y: 340, w: 220 }
+    ];
+
+    player.onGround = false;
+    for (const p of platforms) {
+        const withinX = player.x + player.w > p.x && player.x < p.x + p.w;
+        const feetY = player.y + player.h;
+        if (withinX && player.vy >= 0 && feetY >= p.y && feetY <= p.y + 18) {
+            player.y = p.y - player.h;
+            player.vy = 0;
+            player.onGround = true;
+        }
+    }
+
+    // Floor safety net above lava
+    const floorY = LOGICAL_HEIGHT - 88;
+    if (player.y + player.h > floorY) {
+        player.y = floorY - player.h;
+        player.vy = 0;
+        player.onGround = true;
+    }
+
+    // Walk animation & movement trail
+    if (Math.abs(player.vx) > 0.6 && player.onGround) {
+        player.walkTime += dt * 0.015;
+        if (Math.random() < 0.35) {
+            playerTrails.push({
+                x: player.x + player.w / 2,
+                y: player.y + player.h - 4,
+                r: 2 + Math.random() * 2,
+                alpha: 0.7
+            });
+        }
+    } else {
+        player.walkTime = 0;
+    }
+
+    // Aim sextant toward mouse
+    const cx = player.x + player.w / 2;
+    const cy = player.y + player.h * 0.45;
+    player.aimAngle = Math.atan2(mouse.y - cy, mouse.x - cx);
+}
+
+function drawPlayer() {
+    // Movement spark trails
+    for (let i = playerTrails.length - 1; i >= 0; i--) {
+        const t = playerTrails[i];
+        t.alpha -= 0.03;
+        t.y -= 0.4;
+        if (t.alpha <= 0) {
+            playerTrails.splice(i, 1);
+            continue;
+        }
+        ctx.fillStyle = `rgba(255, 160, 60, ${t.alpha})`;
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    const bob = player.onGround ? Math.sin(player.walkTime) * 2.5 : 0;
+    const px = player.x;
+    const py = player.y + bob;
+
+    // Foundry suit body
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(px + 4, py + 14, player.w - 8, player.h - 16);
+
+    // Heat-resistant vest trim
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(px + 6, py + 18, player.w - 12, 6);
+
+    // Helmet
+    ctx.fillStyle = '#475569';
+    ctx.beginPath();
+    ctx.arc(px + player.w / 2, py + 10, 11, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Glowing visor
+    ctx.fillStyle = '#38bdf8';
+    const visorX = player.facing === 1 ? px + player.w / 2 + 2 : px + player.w / 2 - 9;
+    ctx.fillRect(visorX, py + 7, 7, 5);
+
+    // Molten-slag sextant
+    const sx = px + player.w / 2;
+    const sy = py + player.h * 0.45;
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(player.aimAngle);
+
+    // Sextant arc & barrel
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(0, -4, 24, 8);
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(6, 0, 11, -0.7, 0.7);
+    ctx.stroke();
+
+    // Glowing molten nozzle
+    ctx.fillStyle = '#ff6b1a';
+    ctx.beginPath();
+    ctx.arc(24, 0, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+}
+
 function render(time = 0) {
     ctx.clearRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
+    updatePlayer(16);
     drawMetalWalls();
     drawPipes();
     drawMachinery(time);
     drawPlatforms();
     drawMoltenLava(time);
+    drawPlayer();
     drawHUD();
 
     requestAnimationFrame(render);
 }
 
 window.addEventListener('resize', resizeCanvas);
+window.addEventListener('keydown', (e) => {
+    keys[e.code] = true;
+});
+window.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+});
+canvas.addEventListener('mousemove', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    mouse.x = ((e.clientX - rect.left) / rect.width) * LOGICAL_WIDTH;
+    mouse.y = ((e.clientY - rect.top) / rect.height) * LOGICAL_HEIGHT;
+});
 window.addEventListener('DOMContentLoaded', () => {
     resizeCanvas();
     requestAnimationFrame(render);

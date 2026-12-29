@@ -557,26 +557,44 @@ function drawSeaLaneAndShoals() {
     const rightEdge = shoals[1].x;
     const laneCenterX = (leftEdge + rightEdge) / 2;
 
-    // Charted safe sea lane beam
+    // Navigation path between moving shoals
     ctx.save();
     if (isMirrorAligned) {
-        ctx.fillStyle = 'rgba(74, 222, 128, 0.22)';
+        // Revealed safe route
+        const laneGrad = ctx.createLinearGradient(laneCenterX, 500, laneCenterX, 700);
+        laneGrad.addColorStop(0, 'rgba(74, 222, 128, 0.05)');
+        laneGrad.addColorStop(0.5, 'rgba(74, 222, 128, 0.28)');
+        laneGrad.addColorStop(1, 'rgba(74, 222, 128, 0.42)');
+        ctx.fillStyle = laneGrad;
+        ctx.fillRect(laneCenterX - 42, 500, 84, 200);
+
+        // Glowing lane borders
         ctx.strokeStyle = '#4ade80';
         ctx.lineWidth = 2;
-        ctx.fillRect(laneCenterX - 36, 595, 72, 95);
-        ctx.setLineDash([8, 6]);
+        ctx.setLineDash([10, 6]);
         ctx.beginPath();
-        ctx.moveTo(laneCenterX, 280);
-        ctx.lineTo(laneCenterX, 690);
+        ctx.moveTo(laneCenterX - 42, 500);
+        ctx.lineTo(laneCenterX - 42, 700);
+        ctx.moveTo(laneCenterX + 42, 500);
+        ctx.lineTo(laneCenterX + 42, 700);
         ctx.stroke();
+
+        // Directional navigation chevrons
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#86efac';
+        ctx.font = 'bold 14px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('▼', laneCenterX, 535);
+        ctx.fillText('▼', laneCenterX, 575);
+        ctx.fillText('SAFE ROUTE', laneCenterX, 682);
     } else {
-        ctx.strokeStyle = 'rgba(248, 113, 113, 0.3)';
-        ctx.lineWidth = 1.5;
-        ctx.setLineDash([6, 8]);
-        ctx.beginPath();
-        ctx.moveTo(laneCenterX, 595);
-        ctx.lineTo(laneCenterX, 690);
-        ctx.stroke();
+        // Hidden/unaligned route hint
+        ctx.fillStyle = 'rgba(248, 113, 113, 0.45)';
+        ctx.font = 'bold 12px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('ALIGN MIRROR TO REVEAL ROUTE', LOGICAL_WIDTH / 2, 595);
     }
     ctx.restore();
 

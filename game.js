@@ -4,7 +4,7 @@ const ctx = canvas.getContext('2d');
 const LOGICAL_WIDTH = 1280;
 const LOGICAL_HEIGHT = 720;
 const HUD_HEIGHT = 64;
-const MAX_LEVEL = 3;
+const MAX_LEVEL = 2;
 
 const GameState = Object.freeze({
     START_SCREEN: 'START_SCREEN',
@@ -461,7 +461,7 @@ function drawHUD() {
     }
 }
 
-function setGameState(nextState) {
+function setGameState(nextState, reason = '') {
     currentState = nextState;
 
     const titleOverlay = document.getElementById('title-overlay');
@@ -493,7 +493,8 @@ function setGameState(nextState) {
     } else if (nextState === GameState.GAME_OVER) {
         stateTitle.textContent = 'GAME OVER';
         stateTitle.classList.add('gameover');
-        stateMessage.textContent = `You reached Level ${level} with a score of ${score}.`;
+        const detail = reason ? `${reason} ` : '';
+        stateMessage.textContent = `${detail}Reached Level ${level} with a score of ${score}.`;
         stateBtn.textContent = 'TRY AGAIN';
         stateOverlay.classList.remove('hidden');
     } else if (nextState === GameState.VICTORY) {
@@ -577,7 +578,7 @@ function updatePlayer(dt) {
             player.invulnTimer = 60;
             player.vy = -7;
             if (player.health <= 0) {
-                setGameState(GameState.GAME_OVER);
+                setGameState(GameState.GAME_OVER, 'Health reached zero.');
             }
             break;
         }
@@ -730,7 +731,7 @@ function updateShoalsAndAlignment() {
         elapsedTime += 1 / 60;
         levelTimer = Math.max(0, levelTimer - 1 / 60);
         if (levelTimer <= 0) {
-            setGameState(GameState.GAME_OVER);
+            setGameState(GameState.GAME_OVER, 'Time expired.');
             return;
         }
     }
@@ -746,6 +747,10 @@ function updateShoalsAndAlignment() {
         }
         for (const l of controlLevers) {
             l.submerged = l.y >= waterLevelY;
+        }
+        if (controlLevers.every((l) => l.submerged)) {
+            setGameState(GameState.GAME_OVER, 'Critical failure: All control levers submerged.');
+            return;
         }
     }
 

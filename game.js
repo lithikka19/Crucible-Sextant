@@ -30,9 +30,19 @@ let alignmentTolerance = 0.12;
 let shoals = [];
 let slagCrusts = [];
 let sextantNodes = [];
+let waterLevelY = LOGICAL_HEIGHT;
+let waterTimer = 0;
+
+const controlLevers = [
+    { x: 180, y: 580, label: 'LOWER LEVER A', submerged: false },
+    { x: 1040, y: 452, label: 'LOWER LEVER B', submerged: false }
+];
 
 function configureLevel(lvl) {
     laneProgress = 0;
+    waterLevelY = LOGICAL_HEIGHT;
+    waterTimer = 0;
+    for (const l of controlLevers) l.submerged = false;
     if (lvl === 1) {
         // Guided stage: 1 sextant node, fewer/slower shoals, basic static obstacles
         alignmentTolerance = 0.2;
@@ -707,6 +717,18 @@ function updateSextant() {
 }
 
 function updateShoalsAndAlignment() {
+    // Rising water-level mechanic in Level 2 (rises every 10 seconds)
+    if (level === 2 && currentState === GameState.PLAYING) {
+        waterTimer += 16.67;
+        if (waterTimer >= 10000) {
+            waterTimer = 0;
+            waterLevelY = Math.max(360, waterLevelY - 45);
+        }
+        for (const l of controlLevers) {
+            l.submerged = l.y >= waterLevelY;
+        }
+    }
+
     // Move active cooling slag crusts
     for (const c of slagCrusts) {
         if (c.vx !== 0) {
@@ -930,6 +952,39 @@ function drawSextantMechanism(time) {
     }
 }
 
+function drawControlLeversAndWater() {
+    if (level !== 2) return;
+
+    // Draw lower control levers
+    for (const l of controlLevers) {
+        ctx.save();
+        ctx.fillStyle = l.submerged ? '#475569' : '#f59e0b';
+        ctx.fillRect(l.x - 6, l.y - 24, 12, 24);
+        ctx.fillStyle = l.submerged ? '#64748b' : '#fef08a';
+        ctx.beginPath();
+        ctx.arc(l.x, l.y - 26, 7, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = l.submerged ? '#94a3b8' : '#fde68a';
+        ctx.font = 'bold 11px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(l.submerged ? 'SUBMERGED' : l.label, l.x, l.y - 38);
+        ctx.restore();
+    }
+
+    // Draw rising water level
+    if (waterLevelY < LOGICAL_HEIGHT) {
+        ctx.fillStyle = 'rgba(14, 165, 233, 0.32)';
+        ctx.fillRect(0, waterLevelY, LOGICAL_WIDTH, LOGICAL_HEIGHT - waterLevelY);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, waterLevelY);
+        ctx.lineTo(LOGICAL_WIDTH, waterLevelY);
+        ctx.stroke();
+    }
+}
+
 function render(time = 0) {
     ctx.clearRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
@@ -943,6 +998,7 @@ function render(time = 0) {
     drawPlatforms();
     drawSlagCrusts();
     drawMoltenLava(time);
+    drawControlLeversAndWater();
     drawSeaLaneAndShoals();
     drawPlayer();
     drawHUD();

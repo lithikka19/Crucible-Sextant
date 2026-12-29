@@ -110,3 +110,78 @@ body {
     border-radius: 6px;
     padding: 10px 20px;
 }
+
+#title-overlay,
+#state-overlay {
+    transition: opacity 0.3s ease, visibility 0.3s ease;
+}
+
+#title-overlay.hidden,
+#state-overlay.hidden {
+    display: flex;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+#state-overlay {
+    position: absolute;
+    inset: 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 24px;
+    background: rgba(13, 15, 20, 0.78);
+    backdrop-filter: blur(4px);
+    border-radius: 8px;
+    color: #e2e8f0;
+    z-index: 10;
+}
+
+.state-title {
+    font-size: clamp(1.8rem, 4vw, 3rem);
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    margin-bottom: 12px;
+    color: #ffb74d;
+    text-shadow: 0 0 20px rgba(255, 119, 0, 0.5);
+}
+
+.state-title.gameover {
+    color: #f87171;
+    text-shadow: 0 0 20px rgba(248, 113, 113, 0.5);
+}
+
+.state-title.victory {
+    color: #4ade80;
+    text-shadow: 0 0 20px rgba(74, 222, 128, 0.5);
+}
+
+.state-message {
+    max-width: 480px;
+    font-size: 1.05rem;
+    line-height: 1.5;
+    color: #cbd5e1;
+    margin-bottom: 24px;
+}
+
+#state-action-btn {
+    padding: 12px 32px;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: #0d0f14;
+    background: linear-gradient(135deg, #ffb74d, #ff6b1a);
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(255, 107, 26, 0.4);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+#state-action-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 26px rgba(255, 107, 26, 0.6);
+}

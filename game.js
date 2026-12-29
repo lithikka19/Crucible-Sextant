@@ -4,6 +4,19 @@ const ctx = canvas.getContext('2d');
 const LOGICAL_WIDTH = 1280;
 const LOGICAL_HEIGHT = 720;
 const HUD_HEIGHT = 64;
+const MAX_LEVEL = 3;
+
+const GameState = Object.freeze({
+    START_SCREEN: 'START_SCREEN',
+    PLAYING: 'PLAYING',
+    LEVEL_COMPLETED: 'LEVEL_COMPLETED',
+    GAME_OVER: 'GAME_OVER',
+    VICTORY: 'VICTORY'
+});
+
+let currentState = GameState.START_SCREEN;
+let score = 0;
+let level = 1;
 
 const embers = Array.from({ length: 28 }, () => ({
     x: Math.random() * LOGICAL_WIDTH,
@@ -279,7 +292,44 @@ function drawHUD() {
     ctx.textAlign = 'right';
     ctx.font = '18px system-ui, sans-serif';
     ctx.fillStyle = '#94a3b8';
-    ctx.fillText('SCORE: 0   |   WAVE: 1', LOGICAL_WIDTH - 24, HUD_HEIGHT / 2);
+    ctx.fillText(`SCORE: ${score}   |   LEVEL: ${level}/${MAX_LEVEL}`, LOGICAL_WIDTH - 24, HUD_HEIGHT / 2);
+}
+
+function setGameState(nextState) {
+    currentState = nextState;
+
+    const titleOverlay = document.getElementById('title-overlay');
+    const stateOverlay = document.getElementById('state-overlay');
+    const stateTitle = document.getElementById('state-title');
+    const stateMessage = document.getElementById('state-message');
+    const stateBtn = document.getElementById('state-action-btn');
+
+    titleOverlay.classList.add('hidden');
+    stateOverlay.classList.add('hidden');
+    stateTitle.className = 'state-title';
+
+    if (nextState === GameState.START_SCREEN) {
+        score = 0;
+        level = 1;
+        titleOverlay.classList.remove('hidden');
+    } else if (nextState === GameState.LEVEL_COMPLETED) {
+        stateTitle.textContent = `LEVEL ${level} COMPLETED`;
+        stateMessage.textContent = `Great work! Prepare for Level ${level + 1}.`;
+        stateBtn.textContent = 'NEXT LEVEL';
+        stateOverlay.classList.remove('hidden');
+    } else if (nextState === GameState.GAME_OVER) {
+        stateTitle.textContent = 'GAME OVER';
+        stateTitle.classList.add('gameover');
+        stateMessage.textContent = `You reached Level ${level} with a score of ${score}.`;
+        stateBtn.textContent = 'TRY AGAIN';
+        stateOverlay.classList.remove('hidden');
+    } else if (nextState === GameState.VICTORY) {
+        stateTitle.textContent = 'VICTORY!';
+        stateTitle.classList.add('victory');
+        stateMessage.textContent = `You conquered the Crucible Sextant! Final Score: ${score}.`;
+        stateBtn.textContent = 'PLAY AGAIN';
+        stateOverlay.classList.remove('hidden');
+    }
 }
 
 function render(time = 0) {
@@ -301,10 +351,22 @@ window.addEventListener('DOMContentLoaded', () => {
     requestAnimationFrame(render);
 
     const startBtn = document.getElementById('start-btn');
-    const titleOverlay = document.getElementById('title-overlay');
-    if (startBtn && titleOverlay) {
+    const stateBtn = document.getElementById('state-action-btn');
+
+    if (startBtn) {
         startBtn.addEventListener('click', () => {
-            titleOverlay.classList.add('hidden');
+            setGameState(GameState.PLAYING);
+        });
+    }
+
+    if (stateBtn) {
+        stateBtn.addEventListener('click', () => {
+            if (currentState === GameState.LEVEL_COMPLETED) {
+                level += 1;
+                setGameState(GameState.PLAYING);
+            } else if (currentState === GameState.GAME_OVER || currentState === GameState.VICTORY) {
+                setGameState(GameState.START_SCREEN);
+            }
         });
     }
 });

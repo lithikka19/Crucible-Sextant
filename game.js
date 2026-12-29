@@ -299,4 +299,12 @@ window.addEventListener('resize', resizeCanvas);
 window.addEventListener('DOMContentLoaded', () => {
     resizeCanvas();
     requestAnimationFrame(render);
+
+    const startBtn = document.getElementById('start-btn');
+    const titleOverlay = document.getElementById('title-overlay');
+    if (startBtn && titleOverlay) {
+        startBtn.addEventListener('click', () => {
+            titleOverlay.classList.add('hidden');
+        });
+    }
 });

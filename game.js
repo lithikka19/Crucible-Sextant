@@ -25,21 +25,54 @@ let mirrorAngle = 0;
 let targetMirrorAngle = 0;
 let isMirrorAligned = false;
 let laneProgress = 0;
-const ALIGNMENT_TOLERANCE = 0.12;
+let alignmentTolerance = 0.12;
 
-const shoals = [
-    { x: 180, y: 615, w: 130, h: 26, speed: 0.9, dir: 1 },
-    { x: 920, y: 615, w: 120, h: 26, speed: 1.6, dir: -1 },
-    { x: 340, y: 648, w: 105, h: 22, speed: 2.1, dir: -1 },
-    { x: 740, y: 648, w: 140, h: 22, speed: 1.3, dir: 1 }
-];
+let shoals = [];
+let slagCrusts = [];
 
-const slagCrusts = [
-    { x: 370, y: 448, w: 48, h: 22 },
-    { x: 880, y: 448, w: 52, h: 22 },
-    { x: 300, y: 318, w: 44, h: 22 },
-    { x: 610, y: 610, w: 60, h: 22 }
-];
+function configureLevel(lvl) {
+    laneProgress = 0;
+    if (lvl === 1) {
+        // Guided stage: fewer, slower shoals, wider tolerance, basic obstacles
+        alignmentTolerance = 0.2;
+        shoals = [
+            { x: 220, y: 615, w: 110, h: 24, speed: 0.45, dir: 1 },
+            { x: 950, y: 615, w: 110, h: 24, speed: 0.45, dir: -1 }
+        ];
+        slagCrusts = [
+            { x: 370, y: 448, w: 44, h: 20 },
+            { x: 880, y: 448, w: 44, h: 20 }
+        ];
+    } else if (lvl === 2) {
+        alignmentTolerance = 0.14;
+        shoals = [
+            { x: 180, y: 615, w: 120, h: 26, speed: 0.9, dir: 1 },
+            { x: 920, y: 615, w: 120, h: 26, speed: 1.4, dir: -1 },
+            { x: 420, y: 648, w: 100, h: 22, speed: 1.6, dir: -1 }
+        ];
+        slagCrusts = [
+            { x: 370, y: 448, w: 48, h: 22 },
+            { x: 880, y: 448, w: 52, h: 22 },
+            { x: 300, y: 318, w: 44, h: 22 }
+        ];
+    } else {
+        alignmentTolerance = 0.1;
+        shoals = [
+            { x: 180, y: 615, w: 130, h: 26, speed: 1.1, dir: 1 },
+            { x: 920, y: 615, w: 120, h: 26, speed: 1.8, dir: -1 },
+            { x: 340, y: 648, w: 105, h: 22, speed: 2.2, dir: -1 },
+            { x: 740, y: 648, w: 140, h: 22, speed: 1.5, dir: 1 }
+        ];
+        slagCrusts = [
+            { x: 370, y: 448, w: 48, h: 22 },
+            { x: 880, y: 448, w: 52, h: 22 },
+            { x: 300, y: 318, w: 44, h: 22 },
+            { x: 610, y: 610, w: 60, h: 22 }
+        ];
+    }
+}
+
+configureLevel(1);
 
 const player = {
     x: 220,
@@ -385,6 +418,15 @@ function drawHUD() {
         LOGICAL_WIDTH - 20,
         45
     );
+
+    if (level === 1 && currentState === GameState.PLAYING) {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.75)';
+        ctx.fillRect(LOGICAL_WIDTH / 2 - 230, HUD_HEIGHT + 8, 460, 26);
+        ctx.fillStyle = '#fde68a';
+        ctx.font = '13px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('GUIDE: Press Q / E or Scroll to align the mirror with the target', LOGICAL_WIDTH / 2, HUD_HEIGHT + 21);
+    }
 }
 
 function setGameState(nextState) {
@@ -403,7 +445,7 @@ function setGameState(nextState) {
     if (nextState === GameState.START_SCREEN) {
         score = 0;
         level = 1;
-        laneProgress = 0;
+        configureLevel(1);
         player.x = 220;
         player.y = 430;
         player.vx = 0;
@@ -668,10 +710,11 @@ function updateShoalsAndAlignment() {
     // Map lane center offset from screen center to target mirror angle
     const offsetNorm = (laneCenterX - LOGICAL_WIDTH / 2) / (LOGICAL_WIDTH / 2);
     targetMirrorAngle = Math.max(-0.65, Math.min(0.65, offsetNorm * 0.75));
-    isMirrorAligned = Math.abs(mirrorAngle - targetMirrorAngle) <= ALIGNMENT_TOLERANCE;
+    isMirrorAligned = Math.abs(mirrorAngle - targetMirrorAngle) <= alignmentTolerance;
 
     if (currentState === GameState.PLAYING && isMirrorAligned) {
-        laneProgress = Math.min(100, laneProgress + 0.35);
+        const progressRate = level === 1 ? 0.55 : 0.35;
+        laneProgress = Math.min(100, laneProgress + progressRate);
         score += 1;
         if (laneProgress >= 100) {
             laneProgress = 0;
@@ -923,6 +966,7 @@ window.addEventListener('DOMContentLoaded', () => {
         stateBtn.addEventListener('click', () => {
             if (currentState === GameState.LEVEL_COMPLETED) {
                 level += 1;
+                configureLevel(level);
                 setGameState(GameState.PLAYING);
             } else if (currentState === GameState.GAME_OVER || currentState === GameState.VICTORY) {
                 setGameState(GameState.START_SCREEN);

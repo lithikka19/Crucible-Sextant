@@ -52,7 +52,9 @@ const player = {
     onGround: false,
     facing: 1,
     walkTime: 0,
-    aimAngle: 0
+    aimAngle: 0,
+    health: 3,
+    invulnTimer: 0
 };
 
 const playerTrails = [];
@@ -331,7 +333,7 @@ function drawHUD() {
     ctx.textAlign = 'right';
     ctx.font = '18px system-ui, sans-serif';
     ctx.fillStyle = '#94a3b8';
-    ctx.fillText(`SCORE: ${score}   |   LEVEL: ${level}/${MAX_LEVEL}`, LOGICAL_WIDTH - 24, HUD_HEIGHT / 2);
+    ctx.fillText(`HEALTH: ${player.health}   |   SCORE: ${score}   |   LEVEL: ${level}/${MAX_LEVEL}`, LOGICAL_WIDTH - 24, HUD_HEIGHT / 2);
 }
 
 function setGameState(nextState) {
@@ -354,6 +356,8 @@ function setGameState(nextState) {
         player.y = 430;
         player.vx = 0;
         player.vy = 0;
+        player.health = 3;
+        player.invulnTimer = 0;
         titleOverlay.classList.remove('hidden');
     } else if (nextState === GameState.LEVEL_COMPLETED) {
         stateTitle.textContent = `LEVEL ${level} COMPLETED`;
@@ -432,16 +436,24 @@ function updatePlayer(dt) {
         player.onGround = true;
     }
 
-    // Dangerous contact with cooling slag crusts
-    for (const c of slagCrusts) {
+    if (player.invulnTimer > 0) player.invulnTimer -= 1;
+
+    // Dangerous contact with cooling slag crusts and moving shoals
+    const hazards = [...slagCrusts, ...shoals];
+    for (const h of hazards) {
         const hit =
-            player.x < c.x + c.w &&
-            player.x + player.w > c.x &&
-            player.y < c.y + c.h &&
-            player.y + player.h > c.y;
-        if (hit) {
-            setGameState(GameState.GAME_OVER);
-            return;
+            player.x < h.x + h.w &&
+            player.x + player.w > h.x &&
+            player.y < h.y + h.h &&
+            player.y + player.h > h.y;
+        if (hit && player.invulnTimer <= 0) {
+            player.health -= 1;
+            player.invulnTimer = 60;
+            player.vy = -7;
+            if (player.health <= 0) {
+                setGameState(GameState.GAME_OVER);
+            }
+            break;
         }
     }
 
@@ -495,6 +507,9 @@ function drawSlagCrusts() {
 }
 
 function drawPlayer() {
+    if (player.invulnTimer > 0 && Math.floor(player.invulnTimer / 5) % 2 === 0) {
+        return;
+    }
     // Movement spark trails
     for (let i = playerTrails.length - 1; i >= 0; i--) {
         const t = playerTrails[i];

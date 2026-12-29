@@ -21,6 +21,7 @@ let level = 1;
 const keys = {};
 const mouse = { x: LOGICAL_WIDTH / 2, y: LOGICAL_HEIGHT / 2, down: false };
 let sextantAngle = Math.PI * 0.5;
+let mirrorAngle = 0;
 
 const player = {
     x: 220,
@@ -514,6 +515,11 @@ function updateSextant() {
     const maxAngle = Math.PI * 0.82;
     if (sextantAngle < minAngle) sextantAngle = minAngle;
     if (sextantAngle > maxAngle) sextantAngle = maxAngle;
+
+    // Rotate horizon mirrors with Q / E
+    if (keys['KeyQ']) mirrorAngle -= 0.025;
+    if (keys['KeyE']) mirrorAngle += 0.025;
+    mirrorAngle = Math.max(-0.75, Math.min(0.75, mirrorAngle));
 }
 
 function drawSextantMechanism(time) {
@@ -575,8 +581,8 @@ function drawSextantMechanism(time) {
 
     // Horizon mirrors (left & right angled reflective plates)
     const mirrors = [
-        { x: -72, y: -28, angle: -0.45 },
-        { x: 72, y: -28, angle: 0.45 }
+        { x: -72, y: -28, angle: -0.45 + mirrorAngle },
+        { x: 72, y: -28, angle: 0.45 - mirrorAngle }
     ];
     for (const m of mirrors) {
         ctx.save();
@@ -584,10 +590,25 @@ function drawSextantMechanism(time) {
         ctx.rotate(m.angle);
         ctx.fillStyle = '#1e293b';
         ctx.fillRect(-18, -5, 36, 10);
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.75)';
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.85)';
         ctx.fillRect(-15, -3, 30, 4);
         ctx.restore();
     }
+
+    // Current mirror alignment readout
+    const mirrorDeg = Math.round((mirrorAngle * 180) / Math.PI);
+    const sign = mirrorDeg > 0 ? '+' : '';
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(-74, -84, 148, 26);
+    ctx.strokeRect(-74, -84, 148, 26);
+
+    ctx.fillStyle = '#e0f2fe';
+    ctx.font = 'bold 13px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`MIRROR: ${sign}${mirrorDeg}° (Q/E)`, 0, -71);
 
     // Central control point (glowing molten-gold hub)
     const pulse = 1 + Math.sin(time * 0.005) * 0.12;
@@ -646,6 +667,12 @@ canvas.addEventListener('mousedown', () => {
 window.addEventListener('mouseup', () => {
     mouse.down = false;
 });
+canvas.addEventListener('wheel', (e) => {
+    if (currentState !== GameState.PLAYING) return;
+    e.preventDefault();
+    mirrorAngle += e.deltaY * 0.001;
+    mirrorAngle = Math.max(-0.75, Math.min(0.75, mirrorAngle));
+}, { passive: false });
 window.addEventListener('DOMContentLoaded', () => {
     resizeCanvas();
     requestAnimationFrame(render);

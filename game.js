@@ -33,6 +33,8 @@ let sextantNodes = [];
 let waterLevelY = LOGICAL_HEIGHT;
 let waterTimer = 0;
 let activeNodeIndex = 0;
+let levelTimer = 60;
+let elapsedTime = 0;
 
 const controlLevers = [
     { x: 180, y: 580, label: 'LOWER LEVER A', submerged: false },
@@ -44,6 +46,8 @@ function configureLevel(lvl) {
     waterLevelY = LOGICAL_HEIGHT;
     waterTimer = 0;
     activeNodeIndex = 0;
+    elapsedTime = 0;
+    levelTimer = lvl === 1 ? 60 : lvl === 2 ? 50 : 45;
     for (const l of controlLevers) l.submerged = false;
     if (lvl === 1) {
         // Guided stage: 1 sextant node, fewer/slower shoals, basic static obstacles
@@ -399,12 +403,15 @@ function drawHUD() {
         ctx.fillRect(48 + i * 22, 40, 16, 10);
     }
 
-    // Center-Left: Level & Score
+    // Center-Left: Level, Score & Timer
     ctx.fillStyle = '#e2e8f0';
     ctx.font = 'bold 14px system-ui, sans-serif';
     ctx.fillText(`LEVEL ${level}/${MAX_LEVEL}`, 150, 22);
     ctx.fillStyle = '#fbbf24';
     ctx.fillText(`SCORE: ${score}`, 150, 45);
+
+    ctx.fillStyle = levelTimer <= 10 ? '#f87171' : '#e2e8f0';
+    ctx.fillText(`TIME: ${Math.ceil(levelTimer)}s`, 255, 22);
 
     // Center: Mirror Alignment
     const mirrorDeg = Math.round((mirrorAngle * 180) / Math.PI);
@@ -719,6 +726,17 @@ function updateSextant() {
 }
 
 function updateShoalsAndAlignment() {
+    if (currentState === GameState.PLAYING) {
+        elapsedTime += 1 / 60;
+        levelTimer = Math.max(0, levelTimer - 1 / 60);
+        if (levelTimer <= 0) {
+            setGameState(GameState.GAME_OVER);
+            return;
+        }
+    }
+
+    const speedScale = 1 + elapsedTime * (level === 1 ? 0.008 : 0.02);
+
     // Rising water-level mechanic in Level 2 (rises every 10 seconds)
     if (level === 2 && currentState === GameState.PLAYING) {
         waterTimer += 16.67;
@@ -734,7 +752,7 @@ function updateShoalsAndAlignment() {
     // Move active cooling slag crusts
     for (const c of slagCrusts) {
         if (c.vx !== 0) {
-            c.x += c.vx;
+            c.x += c.vx * speedScale;
             if (c.x <= c.minX || c.x >= c.maxX) {
                 c.vx *= -1;
             }
@@ -743,7 +761,7 @@ function updateShoalsAndAlignment() {
 
     // Move shoals back and forth
     for (const s of shoals) {
-        s.x += s.speed * s.dir;
+        s.x += s.speed * s.dir * speedScale;
         if (s.x < 80 || s.x + s.w > LOGICAL_WIDTH - 80) {
             s.dir *= -1;
         }

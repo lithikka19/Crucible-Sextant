@@ -29,45 +29,58 @@ let alignmentTolerance = 0.12;
 
 let shoals = [];
 let slagCrusts = [];
+let sextantNodes = [];
 
 function configureLevel(lvl) {
     laneProgress = 0;
     if (lvl === 1) {
-        // Guided stage: fewer, slower shoals, wider tolerance, basic obstacles
+        // Guided stage: 1 sextant node, fewer/slower shoals, basic static obstacles
         alignmentTolerance = 0.2;
+        sextantNodes = [{ x: LOGICAL_WIDTH / 2, y: 280, radius: 125 }];
         shoals = [
             { x: 220, y: 615, w: 110, h: 24, speed: 0.45, dir: 1 },
             { x: 950, y: 615, w: 110, h: 24, speed: 0.45, dir: -1 }
         ];
         slagCrusts = [
-            { x: 370, y: 448, w: 44, h: 20 },
-            { x: 880, y: 448, w: 44, h: 20 }
+            { x: 370, y: 448, w: 44, h: 20, vx: 0, minX: 370, maxX: 370 },
+            { x: 880, y: 448, w: 44, h: 20, vx: 0, minX: 880, maxX: 880 }
         ];
     } else if (lvl === 2) {
+        // Multi-node challenge: 2 sextant nodes, more & faster shoals, active sliding slag crusts
         alignmentTolerance = 0.14;
+        sextantNodes = [
+            { x: LOGICAL_WIDTH * 0.32, y: 255, radius: 95 },
+            { x: LOGICAL_WIDTH * 0.68, y: 255, radius: 95 }
+        ];
         shoals = [
-            { x: 180, y: 615, w: 120, h: 26, speed: 0.9, dir: 1 },
-            { x: 920, y: 615, w: 120, h: 26, speed: 1.4, dir: -1 },
-            { x: 420, y: 648, w: 100, h: 22, speed: 1.6, dir: -1 }
+            { x: 160, y: 615, w: 120, h: 26, speed: 1.4, dir: 1 },
+            { x: 940, y: 615, w: 120, h: 26, speed: 1.9, dir: -1 },
+            { x: 360, y: 648, w: 110, h: 22, speed: 2.2, dir: -1 },
+            { x: 760, y: 648, w: 115, h: 22, speed: 1.7, dir: 1 }
         ];
         slagCrusts = [
-            { x: 370, y: 448, w: 48, h: 22 },
-            { x: 880, y: 448, w: 52, h: 22 },
-            { x: 300, y: 318, w: 44, h: 22 }
+            { x: 200, y: 448, w: 48, h: 22, vx: 1.2, minX: 150, maxX: 380 },
+            { x: 900, y: 448, w: 52, h: 22, vx: -1.4, minX: 850, maxX: 1080 },
+            { x: 260, y: 318, w: 44, h: 22, vx: 1.0, minX: 250, maxX: 410 },
+            { x: 580, y: 610, w: 56, h: 22, vx: 1.5, minX: 460, maxX: 760 }
         ];
     } else {
         alignmentTolerance = 0.1;
+        sextantNodes = [
+            { x: LOGICAL_WIDTH * 0.32, y: 255, radius: 95 },
+            { x: LOGICAL_WIDTH * 0.68, y: 255, radius: 95 }
+        ];
         shoals = [
-            { x: 180, y: 615, w: 130, h: 26, speed: 1.1, dir: 1 },
-            { x: 920, y: 615, w: 120, h: 26, speed: 1.8, dir: -1 },
-            { x: 340, y: 648, w: 105, h: 22, speed: 2.2, dir: -1 },
-            { x: 740, y: 648, w: 140, h: 22, speed: 1.5, dir: 1 }
+            { x: 180, y: 615, w: 130, h: 26, speed: 1.6, dir: 1 },
+            { x: 920, y: 615, w: 120, h: 26, speed: 2.1, dir: -1 },
+            { x: 340, y: 648, w: 105, h: 22, speed: 2.5, dir: -1 },
+            { x: 740, y: 648, w: 140, h: 22, speed: 1.9, dir: 1 }
         ];
         slagCrusts = [
-            { x: 370, y: 448, w: 48, h: 22 },
-            { x: 880, y: 448, w: 52, h: 22 },
-            { x: 300, y: 318, w: 44, h: 22 },
-            { x: 610, y: 610, w: 60, h: 22 }
+            { x: 200, y: 448, w: 48, h: 22, vx: 1.6, minX: 150, maxX: 380 },
+            { x: 900, y: 448, w: 52, h: 22, vx: -1.8, minX: 850, maxX: 1080 },
+            { x: 260, y: 318, w: 44, h: 22, vx: 1.4, minX: 250, maxX: 410 },
+            { x: 580, y: 610, w: 60, h: 22, vx: 2.0, minX: 440, maxX: 780 }
         ];
     }
 }
@@ -694,6 +707,16 @@ function updateSextant() {
 }
 
 function updateShoalsAndAlignment() {
+    // Move active cooling slag crusts
+    for (const c of slagCrusts) {
+        if (c.vx !== 0) {
+            c.x += c.vx;
+            if (c.x <= c.minX || c.x >= c.maxX) {
+                c.vx *= -1;
+            }
+        }
+    }
+
     // Move shoals back and forth
     for (const s of shoals) {
         s.x += s.speed * s.dir;
@@ -790,12 +813,13 @@ function drawSeaLaneAndShoals() {
 }
 
 function drawSextantMechanism(time) {
-    const cx = LOGICAL_WIDTH / 2;
-    const cy = 280;
-    const radius = 125;
+    for (const node of sextantNodes) {
+        const cx = node.x;
+        const cy = node.y;
+        const radius = node.radius;
 
-    ctx.save();
-    ctx.translate(cx, cy);
+        ctx.save();
+        ctx.translate(cx, cy);
 
     // Outer graduated sextant frame arc
     ctx.strokeStyle = '#94a3b8';
@@ -903,6 +927,7 @@ function drawSextantMechanism(time) {
     ctx.stroke();
 
     ctx.restore();
+    }
 }
 
 function render(time = 0) {

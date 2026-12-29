@@ -22,6 +22,14 @@ const keys = {};
 const mouse = { x: LOGICAL_WIDTH / 2, y: LOGICAL_HEIGHT / 2, down: false };
 let sextantAngle = Math.PI * 0.5;
 let mirrorAngle = 0;
+let targetMirrorAngle = 0;
+let isMirrorAligned = false;
+const ALIGNMENT_TOLERANCE = 0.12;
+
+const shoals = [
+    { x: 260, y: 540, w: 120, h: 26, speed: 1.1, dir: 1 },
+    { x: 860, y: 540, w: 120, h: 26, speed: 1.1, dir: -1 }
+];
 
 const player = {
     x: 220,
@@ -522,6 +530,70 @@ function updateSextant() {
     mirrorAngle = Math.max(-0.75, Math.min(0.75, mirrorAngle));
 }
 
+function updateShoalsAndAlignment() {
+    // Move shoals back and forth
+    for (const s of shoals) {
+        s.x += s.speed * s.dir;
+        if (s.x < 80 || s.x + s.w > LOGICAL_WIDTH - 80) {
+            s.dir *= -1;
+        }
+    }
+
+    // Safe lane center is midpoint between the two shoals
+    const leftEdge = shoals[0].x + shoals[0].w;
+    const rightEdge = shoals[1].x;
+    const laneCenterX = (leftEdge + rightEdge) / 2;
+
+    // Map lane center offset from screen center to target mirror angle
+    const offsetNorm = (laneCenterX - LOGICAL_WIDTH / 2) / (LOGICAL_WIDTH / 2);
+    targetMirrorAngle = Math.max(-0.65, Math.min(0.65, offsetNorm * 0.75));
+    isMirrorAligned = Math.abs(mirrorAngle - targetMirrorAngle) <= ALIGNMENT_TOLERANCE;
+}
+
+function drawSeaLaneAndShoals() {
+    const leftEdge = shoals[0].x + shoals[0].w;
+    const rightEdge = shoals[1].x;
+    const laneCenterX = (leftEdge + rightEdge) / 2;
+
+    // Charted safe sea lane beam
+    ctx.save();
+    if (isMirrorAligned) {
+        ctx.fillStyle = 'rgba(74, 222, 128, 0.18)';
+        ctx.strokeStyle = '#4ade80';
+        ctx.lineWidth = 2;
+        ctx.fillRect(laneCenterX - 36, 515, 72, 75);
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.moveTo(laneCenterX, 280);
+        ctx.lineTo(laneCenterX, 590);
+        ctx.stroke();
+    } else {
+        ctx.strokeStyle = 'rgba(248, 113, 113, 0.25)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([6, 8]);
+        ctx.beginPath();
+        ctx.moveTo(laneCenterX, 515);
+        ctx.lineTo(laneCenterX, 590);
+        ctx.stroke();
+    }
+    ctx.restore();
+
+    // Draw moving shoals
+    for (const s of shoals) {
+        ctx.fillStyle = '#334155';
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2;
+        ctx.fillRect(s.x, s.y, s.w, s.h);
+        ctx.strokeRect(s.x, s.y, s.w, s.h);
+
+        ctx.fillStyle = '#fca5a5';
+        ctx.font = 'bold 11px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('SHOAL', s.x + s.w / 2, s.y + s.h / 2);
+    }
+}
+
 function drawSextantMechanism(time) {
     const cx = LOGICAL_WIDTH / 2;
     const cy = 280;
@@ -597,18 +669,24 @@ function drawSextantMechanism(time) {
 
     // Current mirror alignment readout
     const mirrorDeg = Math.round((mirrorAngle * 180) / Math.PI);
+    const targetDeg = Math.round((targetMirrorAngle * 180) / Math.PI);
     const sign = mirrorDeg > 0 ? '+' : '';
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-    ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 1.5;
-    ctx.fillRect(-74, -84, 148, 26);
-    ctx.strokeRect(-74, -84, 148, 26);
+    const tSign = targetDeg > 0 ? '+' : '';
 
-    ctx.fillStyle = '#e0f2fe';
+    ctx.fillStyle = isMirrorAligned ? 'rgba(20, 83, 45, 0.9)' : 'rgba(15, 23, 42, 0.85)';
+    ctx.strokeStyle = isMirrorAligned ? '#4ade80' : '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.fillRect(-105, -88, 210, 30);
+    ctx.strokeRect(-105, -88, 210, 30);
+
+    ctx.fillStyle = isMirrorAligned ? '#86efac' : '#e0f2fe';
     ctx.font = 'bold 13px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(`MIRROR: ${sign}${mirrorDeg}° (Q/E)`, 0, -71);
+    const statusText = isMirrorAligned
+        ? `ALIGNED (${sign}${mirrorDeg}°) - LANE CHARTED`
+        : `MIRROR: ${sign}${mirrorDeg}° | TARGET: ${tSign}${targetDeg}°`;
+    ctx.fillText(statusText, 0, -73);
 
     // Central control point (glowing molten-gold hub)
     const pulse = 1 + Math.sin(time * 0.005) * 0.12;
@@ -637,11 +715,13 @@ function render(time = 0) {
 
     updatePlayer(16);
     updateSextant();
+    updateShoalsAndAlignment();
     drawMetalWalls();
     drawPipes();
     drawMachinery(time);
     drawSextantMechanism(time);
     drawPlatforms();
+    drawSeaLaneAndShoals();
     drawMoltenLava(time);
     drawPlayer();
     drawHUD();

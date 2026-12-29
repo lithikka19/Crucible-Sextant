@@ -546,6 +546,20 @@ function drawHUD() {
     }
 }
 
+function resetGame() {
+    score = 0;
+    level = 1;
+    player.x = 220;
+    player.y = 430;
+    player.vx = 0;
+    player.vy = 0;
+    player.health = 3;
+    player.invulnTimer = 0;
+    mirrorAngle = 0;
+    sextantAngle = Math.PI * 0.5;
+    configureLevel(1);
+}
+
 function setGameState(nextState, reason = '') {
     currentState = nextState;
 
@@ -560,15 +574,7 @@ function setGameState(nextState, reason = '') {
     stateTitle.className = 'state-title';
 
     if (nextState === GameState.START_SCREEN) {
-        score = 0;
-        level = 1;
-        configureLevel(1);
-        player.x = 220;
-        player.y = 430;
-        player.vx = 0;
-        player.vy = 0;
-        player.health = 3;
-        player.invulnTimer = 0;
+        resetGame();
         titleOverlay.classList.remove('hidden');
     } else if (nextState === GameState.LEVEL_COMPLETED) {
         AudioEngine.playLevelComplete();
@@ -1171,6 +1177,10 @@ function render(time = 0) {
 window.addEventListener('resize', resizeCanvas);
 window.addEventListener('keydown', (e) => {
     keys[e.code] = true;
+    if (e.code === 'KeyR' && currentState !== GameState.START_SCREEN) {
+        resetGame();
+        setGameState(GameState.PLAYING);
+    }
 });
 window.addEventListener('keyup', (e) => {
     keys[e.code] = false;
@@ -1213,7 +1223,8 @@ window.addEventListener('DOMContentLoaded', () => {
                 configureLevel(level);
                 setGameState(GameState.PLAYING);
             } else if (currentState === GameState.GAME_OVER || currentState === GameState.VICTORY) {
-                setGameState(GameState.START_SCREEN);
+                resetGame();
+                setGameState(GameState.PLAYING);
             }
         });
     }

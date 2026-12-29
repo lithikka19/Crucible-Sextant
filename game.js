@@ -493,6 +493,95 @@ function drawPlayer() {
     ctx.restore();
 }
 
+function drawSextantMechanism(time) {
+    const cx = LOGICAL_WIDTH / 2;
+    const cy = 280;
+    const radius = 125;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Outer graduated sextant frame arc
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, Math.PI * 0.15, Math.PI * 0.85);
+    ctx.stroke();
+
+    // Degree tick marks along the arc
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 2;
+    for (let a = Math.PI * 0.18; a <= Math.PI * 0.82; a += Math.PI * 0.04) {
+        const x1 = Math.cos(a) * (radius - 8);
+        const y1 = Math.sin(a) * (radius - 8);
+        const x2 = Math.cos(a) * (radius + 6);
+        const y2 = Math.sin(a) * (radius + 6);
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+    }
+
+    // Counter-rotating inner alignment ring
+    ctx.save();
+    ctx.rotate(-time * 0.0005);
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([12, 8]);
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.62, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Rotating index arm
+    const armAngle = Math.sin(time * 0.001) * 0.55 + Math.PI * 0.5;
+    ctx.save();
+    ctx.rotate(armAngle);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(-4, 0, 8, radius + 12);
+    // Sighting prism at tip
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(-8, radius - 6, 16, 10);
+    ctx.restore();
+
+    // Horizon mirrors (left & right angled reflective plates)
+    const mirrors = [
+        { x: -72, y: -28, angle: -0.45 },
+        { x: 72, y: -28, angle: 0.45 }
+    ];
+    for (const m of mirrors) {
+        ctx.save();
+        ctx.translate(m.x, m.y);
+        ctx.rotate(m.angle);
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(-18, -5, 36, 10);
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.75)';
+        ctx.fillRect(-15, -3, 30, 4);
+        ctx.restore();
+    }
+
+    // Central control point (glowing molten-gold hub)
+    const pulse = 1 + Math.sin(time * 0.005) * 0.12;
+    const hubGlow = ctx.createRadialGradient(0, 0, 4, 0, 0, 28 * pulse);
+    hubGlow.addColorStop(0, '#fef08a');
+    hubGlow.addColorStop(0.5, '#f59e0b');
+    hubGlow.addColorStop(1, 'rgba(245, 158, 11, 0)');
+    ctx.fillStyle = hubGlow;
+    ctx.beginPath();
+    ctx.arc(0, 0, 28 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#fbbf24';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+}
+
 function render(time = 0) {
     ctx.clearRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
@@ -500,6 +589,7 @@ function render(time = 0) {
     drawMetalWalls();
     drawPipes();
     drawMachinery(time);
+    drawSextantMechanism(time);
     drawPlatforms();
     drawMoltenLava(time);
     drawPlayer();

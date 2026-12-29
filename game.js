@@ -27,8 +27,10 @@ let isMirrorAligned = false;
 const ALIGNMENT_TOLERANCE = 0.12;
 
 const shoals = [
-    { x: 260, y: 540, w: 120, h: 26, speed: 1.1, dir: 1 },
-    { x: 860, y: 540, w: 120, h: 26, speed: 1.1, dir: -1 }
+    { x: 180, y: 615, w: 130, h: 26, speed: 0.9, dir: 1 },
+    { x: 920, y: 615, w: 120, h: 26, speed: 1.6, dir: -1 },
+    { x: 340, y: 648, w: 105, h: 22, speed: 2.1, dir: -1 },
+    { x: 740, y: 648, w: 140, h: 22, speed: 1.3, dir: 1 }
 ];
 
 const player = {
@@ -558,22 +560,22 @@ function drawSeaLaneAndShoals() {
     // Charted safe sea lane beam
     ctx.save();
     if (isMirrorAligned) {
-        ctx.fillStyle = 'rgba(74, 222, 128, 0.18)';
+        ctx.fillStyle = 'rgba(74, 222, 128, 0.22)';
         ctx.strokeStyle = '#4ade80';
         ctx.lineWidth = 2;
-        ctx.fillRect(laneCenterX - 36, 515, 72, 75);
+        ctx.fillRect(laneCenterX - 36, 595, 72, 95);
         ctx.setLineDash([8, 6]);
         ctx.beginPath();
         ctx.moveTo(laneCenterX, 280);
-        ctx.lineTo(laneCenterX, 590);
+        ctx.lineTo(laneCenterX, 690);
         ctx.stroke();
     } else {
-        ctx.strokeStyle = 'rgba(248, 113, 113, 0.25)';
+        ctx.strokeStyle = 'rgba(248, 113, 113, 0.3)';
         ctx.lineWidth = 1.5;
         ctx.setLineDash([6, 8]);
         ctx.beginPath();
-        ctx.moveTo(laneCenterX, 515);
-        ctx.lineTo(laneCenterX, 590);
+        ctx.moveTo(laneCenterX, 595);
+        ctx.lineTo(laneCenterX, 690);
         ctx.stroke();
     }
     ctx.restore();
@@ -721,8 +723,8 @@ function render(time = 0) {
     drawMachinery(time);
     drawSextantMechanism(time);
     drawPlatforms();
-    drawSeaLaneAndShoals();
     drawMoltenLava(time);
+    drawSeaLaneAndShoals();
     drawPlayer();
     drawHUD();
 

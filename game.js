@@ -24,6 +24,7 @@ let sextantAngle = Math.PI * 0.5;
 let mirrorAngle = 0;
 let targetMirrorAngle = 0;
 let isMirrorAligned = false;
+let laneProgress = 0;
 const ALIGNMENT_TOLERANCE = 0.12;
 
 const shoals = [
@@ -324,16 +325,66 @@ function drawHUD() {
     ctx.lineTo(LOGICAL_WIDTH, HUD_HEIGHT);
     ctx.stroke();
 
-    ctx.fillStyle = '#e2e8f0';
-    ctx.font = 'bold 20px system-ui, sans-serif';
-    ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText('CRUCIBLE SEXTANT', 24, HUD_HEIGHT / 2);
 
-    ctx.textAlign = 'right';
-    ctx.font = '18px system-ui, sans-serif';
+    // Left: Title & Health pips
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = 'bold 16px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('CRUCIBLE SEXTANT', 20, 22);
+
+    ctx.font = '13px system-ui, sans-serif';
     ctx.fillStyle = '#94a3b8';
-    ctx.fillText(`HEALTH: ${player.health}   |   SCORE: ${score}   |   LEVEL: ${level}/${MAX_LEVEL}`, LOGICAL_WIDTH - 24, HUD_HEIGHT / 2);
+    ctx.fillText('HP:', 20, 46);
+    for (let i = 0; i < 3; i++) {
+        ctx.fillStyle = i < player.health ? '#ef4444' : '#334155';
+        ctx.fillRect(48 + i * 22, 40, 16, 10);
+    }
+
+    // Center-Left: Level & Score
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = 'bold 14px system-ui, sans-serif';
+    ctx.fillText(`LEVEL ${level}/${MAX_LEVEL}`, 150, 22);
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillText(`SCORE: ${score}`, 150, 45);
+
+    // Center: Mirror Alignment
+    const mirrorDeg = Math.round((mirrorAngle * 180) / Math.PI);
+    const sign = mirrorDeg > 0 ? '+' : '';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = isMirrorAligned ? '#4ade80' : '#38bdf8';
+    ctx.font = 'bold 14px system-ui, sans-serif';
+    ctx.fillText(
+        isMirrorAligned ? `MIRROR: ALIGNED (${sign}${mirrorDeg}°)` : `MIRROR: ${sign}${mirrorDeg}°`,
+        LOGICAL_WIDTH * 0.48,
+        22
+    );
+
+    // Progress Bar
+    const barW = 180;
+    const barX = LOGICAL_WIDTH * 0.48 - barW / 2;
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(barX, 38, barW, 12);
+    ctx.fillStyle = isMirrorAligned ? '#4ade80' : '#f59e0b';
+    ctx.fillRect(barX, 38, (barW * Math.min(100, laneProgress)) / 100, 12);
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(barX, 38, barW, 12);
+
+    // Right: Progress % & Remaining Objectives
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = 'bold 14px system-ui, sans-serif';
+    ctx.fillText(`PROGRESS: ${Math.floor(laneProgress)}%`, LOGICAL_WIDTH - 20, 22);
+
+    const remainingObj = laneProgress >= 100 ? 0 : 1;
+    ctx.fillStyle = remainingObj === 0 ? '#4ade80' : '#cbd5e1';
+    ctx.font = '13px system-ui, sans-serif';
+    ctx.fillText(
+        `OBJECTIVES LEFT: ${remainingObj} (Chart Safe Lane)`,
+        LOGICAL_WIDTH - 20,
+        45
+    );
 }
 
 function setGameState(nextState) {
@@ -352,6 +403,7 @@ function setGameState(nextState) {
     if (nextState === GameState.START_SCREEN) {
         score = 0;
         level = 1;
+        laneProgress = 0;
         player.x = 220;
         player.y = 430;
         player.vx = 0;
@@ -617,6 +669,19 @@ function updateShoalsAndAlignment() {
     const offsetNorm = (laneCenterX - LOGICAL_WIDTH / 2) / (LOGICAL_WIDTH / 2);
     targetMirrorAngle = Math.max(-0.65, Math.min(0.65, offsetNorm * 0.75));
     isMirrorAligned = Math.abs(mirrorAngle - targetMirrorAngle) <= ALIGNMENT_TOLERANCE;
+
+    if (currentState === GameState.PLAYING && isMirrorAligned) {
+        laneProgress = Math.min(100, laneProgress + 0.35);
+        score += 1;
+        if (laneProgress >= 100) {
+            laneProgress = 0;
+            if (level >= MAX_LEVEL) {
+                setGameState(GameState.VICTORY);
+            } else {
+                setGameState(GameState.LEVEL_COMPLETED);
+            }
+        }
+    }
 }
 
 function drawSeaLaneAndShoals() {

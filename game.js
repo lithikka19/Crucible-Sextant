@@ -33,6 +33,13 @@ const shoals = [
     { x: 740, y: 648, w: 140, h: 22, speed: 1.3, dir: 1 }
 ];
 
+const slagCrusts = [
+    { x: 370, y: 448, w: 48, h: 22 },
+    { x: 880, y: 448, w: 52, h: 22 },
+    { x: 300, y: 318, w: 44, h: 22 },
+    { x: 610, y: 610, w: 60, h: 22 }
+];
+
 const player = {
     x: 220,
     y: 430,
@@ -343,6 +350,10 @@ function setGameState(nextState) {
     if (nextState === GameState.START_SCREEN) {
         score = 0;
         level = 1;
+        player.x = 220;
+        player.y = 430;
+        player.vx = 0;
+        player.vy = 0;
         titleOverlay.classList.remove('hidden');
     } else if (nextState === GameState.LEVEL_COMPLETED) {
         stateTitle.textContent = `LEVEL ${level} COMPLETED`;
@@ -421,6 +432,19 @@ function updatePlayer(dt) {
         player.onGround = true;
     }
 
+    // Dangerous contact with cooling slag crusts
+    for (const c of slagCrusts) {
+        const hit =
+            player.x < c.x + c.w &&
+            player.x + player.w > c.x &&
+            player.y < c.y + c.h &&
+            player.y + player.h > c.y;
+        if (hit) {
+            setGameState(GameState.GAME_OVER);
+            return;
+        }
+    }
+
     // Walk animation & movement trail
     if (Math.abs(player.vx) > 0.6 && player.onGround) {
         player.walkTime += dt * 0.015;
@@ -440,6 +464,34 @@ function updatePlayer(dt) {
     const cx = player.x + player.w / 2;
     const cy = player.y + player.h * 0.45;
     player.aimAngle = Math.atan2(mouse.y - cy, mouse.x - cx);
+}
+
+function drawSlagCrusts() {
+    for (const c of slagCrusts) {
+        // Jagged dark crust body
+        ctx.fillStyle = '#292524';
+        ctx.strokeStyle = '#ea580c';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(c.x, c.y + c.h);
+        ctx.lineTo(c.x + 8, c.y + 4);
+        ctx.lineTo(c.x + c.w * 0.35, c.y + 10);
+        ctx.lineTo(c.x + c.w * 0.55, c.y);
+        ctx.lineTo(c.x + c.w - 8, c.y + 6);
+        ctx.lineTo(c.x + c.w, c.y + c.h);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Glowing magma crack
+        ctx.strokeStyle = '#fb923c';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(c.x + c.w * 0.25, c.y + c.h - 4);
+        ctx.lineTo(c.x + c.w * 0.48, c.y + 8);
+        ctx.lineTo(c.x + c.w * 0.7, c.y + c.h - 6);
+        ctx.stroke();
+    }
 }
 
 function drawPlayer() {
@@ -741,6 +793,7 @@ function render(time = 0) {
     drawMachinery(time);
     drawSextantMechanism(time);
     drawPlatforms();
+    drawSlagCrusts();
     drawMoltenLava(time);
     drawSeaLaneAndShoals();
     drawPlayer();
